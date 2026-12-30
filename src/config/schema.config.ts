@@ -14,10 +14,17 @@ export const envSchema = Joi.object({
 
   // Database
   DB_DIALECT: Joi.string().required(),
-  DB_HOST: Joi.string().required(),
-  DB_PORT: Joi.number().port().required(),
-  DB_USER: Joi.string().required(),
-  DB_PASSWORD: Joi.string().required(),
+  // Master Database
+  DB_MASTER_HOST: Joi.string().required(),
+  DB_MASTER_PORT: Joi.number().port().required(),
+  DB_MASTER_USERNAME: Joi.string().required(),
+  DB_MASTER_PASSWORD: Joi.string().required(),
+  // Replica Database
+  DB_SLAVE_HOST: Joi.string().required(),
+  DB_SLAVE_PORT: Joi.number().port().required(),
+  DB_SLAVE_USERNAME: Joi.string().required(),
+  DB_SLAVE_PASSWORD: Joi.string().required(),
+  // Common Database
   DB_NAME: Joi.string().required(),
   DB_POOL_MIN: Joi.number().default(5),
   DB_POOL_MAX: Joi.number().default(20),

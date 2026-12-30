@@ -6,11 +6,11 @@ import { config } from '../../../config/config';
 
 export const dataSourceOptions: DataSourceOptions & SeederOptions = {
   type: config.db.dialect,
-  host: config.db.host,
-  port: config.db.port,
-  username: config.db.username,
-  password: config.db.password,
-  database: config.db.database,
+  host: config.db.master.host,
+  port: config.db.master.port,
+  username: config.db.master.username,
+  password: config.db.master.password,
+  database: config.db.master.database,
   logging: true,
   entities: ['dist/**/*.entity.js'],
   migrations: ['dist/core/database/migration_seeder_setup/migrations/*.js'],

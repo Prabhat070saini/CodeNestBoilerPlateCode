@@ -17,6 +17,8 @@ export function configureSwagger(app: INestApplication): void {
       },
       xApiKeyHeader,
     )
+    // The API key guard is global, so attach this scheme to every operation.
+    .addSecurityRequirements(xApiKeyHeader)
     .addBearerAuth(
       {
         type: 'http',

@@ -10,11 +10,25 @@ export class DatabaseConfig {
     try {
       return {
         type: config.db.dialect,
-        host: config.db.host,
-        port: config.db.port,
-        username: config.db.username,
-        password: config.db.password,
-        database: config.db.database,
+        replication: {
+          master: {
+            host: config.db.master.host,
+            port: config.db.master.port,
+            username: config.db.master.username,
+            password: config.db.master.password,
+            database: config.db.master.database,
+          },
+
+          slaves: [
+            {
+              host: config.db.slave.host,
+              port: config.db.slave.port,
+              username: config.db.slave.username,
+              password: config.db.slave.password,
+              database: config.db.slave.database,
+            },
+          ],
+        },
         synchronize: false,
         logging: config.db.logging,
         entities: [__dirname + '/../../**/*.entity{.ts,.js}'],

@@ -1,306 +1,200 @@
-<p align="center">
-  <a href="https://nestjs.com/" target="_blank">
-    <img src="https://nestjs.com/img/logo-small.svg" width="120" alt="NestJS Logo" />
-  </a>
-</p>
+# CodeNest NestJS API
 
-# NestJS Boilerplate
+A NestJS and TypeScript backend starter using Fastify, PostgreSQL with TypeORM, Redis, and JWT based authentication. This README is the starting guide for developers and AI coding agents: it describes the code that exists today, where to put new code, and how the main request and data flows work.
 
-A production-oriented NestJS + TypeScript starter for backend APIs. It standardizes authentication, configuration, database access, caching, logging, and HTTP cross-cutting concerns so new services do not re-implement the same foundation.
+## Start here
 
-HTTP is served with **Fastify** (`@nestjs/platform-fastify`), not Express.
+1. Read this guide, then check `src/app.module.ts` and `src/main.ts` to understand application wiring and startup.
+2. Read the feature closest to your task under `src/apis/`. A feature normally has a controller, service, repository, DTOs, interfaces, entities, and a module.
+3. Check `src/config/schema.config.ts` and `src/config/config.ts` before adding environment settings. Do not read environment variables throughout feature code.
+4. Keep changes inside the relevant feature unless the behavior is truly shared. Register any new provider/controller in its Nest module.
+5. Follow the existing response and validation patterns. Avoid logging credentials, tokens, OTPs, passwords, or other personal data.
 
----
+## Requirements and setup
 
-## Overview
-
-The project is a modular NestJS application with:
-
-- URI versioning under the global prefix `/api` (feature routes are `/api/v1/...`)
-- Joi-validated environment configuration
-- PostgreSQL via TypeORM (`dbo` schema)
-- Redis as a pluggable cache provider
-- JWT auth with httpOnly cookies, OTP, and Google OAuth
-- API key guard on all routes except those marked public
-- Winston logging with request tracing (`x-request-id`)
-- Swagger at `/docs`
-
-RabbitMQ is implemented under `src/core/queue` but is **not** registered in `CoreModule` yet. AWS, email, and OTP values are required by the env schema even when some of those integrations are not fully wired.
-
----
-
-## Tech stack
-
-| Area | Choice |
-| --- | --- |
-| Framework | NestJS 10 |
-| Language | TypeScript |
-| HTTP adapter | Fastify |
-| Database | PostgreSQL |
-| ORM | TypeORM + typeorm-extension |
-| Cache | Redis (`ioredis`) |
-| Queue (optional) | RabbitMQ (`amqplib`) |
-| Auth | JWT, Passport Google OAuth 2.0, bcrypt |
-| Validation | `class-validator`, `class-transformer`, Joi |
-| Docs | Swagger (`/docs`) |
-| Logging | Winston + custom logger |
-| Tooling | ESLint, Prettier, Husky, lint-staged, Jest |
-
----
-
-## Features
-
-- **API key gate**: global `ValidateApiKeyGuard` requires header `x-api-key` unless the handler is decorated with `@IsPublic()`
-- **Auth**: sign-up, sign-in (sets `access_token` / `refresh_token` cookies), OTP send/verify, refresh token, Google OAuth
-- **RBAC**: `@Role()` metadata + `PermissionGuard` (example role code `MST002` on user lookup)
-- **Session cache**: access tokens can be checked against Redis when `USE_REDIS=true`
-- **Users & books**: sample feature modules with TypeORM entities, ULIDs, and pagination DTOs
-- **Migrations and seeding**: generate/run migrations; seeders create the `dbo` schema
-- **HTTP hardening**: Helmet, CORS (credentials), cookies, cache-control, allowlisted request headers
-- **Tracing**: incoming `x-request-id` is reused or generated and echoed on the response
-- **Global validation pipe**: whitelist, transform, forbid unknown properties
-- **Git hooks**: Husky runs lint-staged (ESLint + Prettier) on commit
-
----
-
-## Prerequisites
-
-## Requirements
-
-- Node.js >= 24 and < 27
-- npm >= 10
-
-### Supported Node.js versions
-
-- Node.js 24.x (Maintenance LTS)
-- Node.js 26.x (Active LTS)- npm
+- Node.js `>=24 <27`
+- npm `>=10`
 - PostgreSQL
-- Redis (required when `USE_REDIS=true`, which is the default)
-- RabbitMQ only if you enable `QueueModule` in `CoreModule`
+- Redis when `USE_REDIS=true` (the default in configuration)
+- RabbitMQ only if queue support is enabled in `src/core/core.module.ts`
 
----
+```bash
+npm install
+cp .env.example .env
+npm run start:dev
+```
 
-## Project structure
+Configuration is validated on startup, so replace the placeholder values in `.env` with values for your local services. `.env.example` lists the current keys from the Joi schema; some AWS, email, and RabbitMQ settings are required by validation even though those integrations are not active. Keep personal credentials in `.env`, not in `.env.example` or source control. PostgreSQL configuration includes master and slave settings. Swagger is served at `http://localhost:<SERVER_PORT>/docs`.
+
+## Project layout
 
 ```text
-src
-├── apis                     # Feature modules
-│   ├── auth                 # Sign-up, sign-in, OTP, refresh, Google OAuth
-│   ├── book                 # Book listing and lookup
-│   └── user                 # User lookup
-├── bootstrap                # App prefix/versioning/pipes and Swagger
-├── common
-│   ├── constants            # Exception codes, cookies, enums
-│   ├── decorators           # @IsPublic, @Role, ULID, Swagger helpers
-│   ├── dto                  # Shared pagination / params
-│   ├── guards               # API key, JWT cookie auth, permissions
-│   ├── Interceptor          # Fastify adapter, CORS, Helmet, hooks
-│   ├── lib                  # Logger, tracing, hashing, crypto, HTTP client
-│   ├── repository           # Shared TypeORM repositories
-│   ├── token                # Access / refresh token service
-│   └── utils
-├── config                   # dotenv load, Joi schema, typed config
-├── core
-│   ├── cache                # Redis cache provider
-│   ├── database             # TypeORM DataSource, migrations, seeders
-│   └── queue                # RabbitMQ provider (not mounted in CoreModule)
-├── integrations             # External stubs (e.g. payments)
-├── app.module.ts
-└── main.ts
+src/
+├── apis/                         # HTTP features: auth, user, book
+│   └── <feature>/
+│       ├── *.controller.ts       # HTTP routes, DTO input, response writing
+│       ├── *.service.ts          # Business rules and orchestration
+│       ├── *.interface.ts        # Feature-specific data and service contracts
+│       ├── dto/                  # Validated request DTO classes
+│       ├── entities/             # TypeORM entity classes
+│       ├── repository/           # Feature database queries and mapping
+│       └── *.module.ts           # Nest dependency injection registration
+├── bootstrap/                    # Global app setup and Swagger setup
+├── common/                       # Reusable cross-feature code
+│   ├── constants/                # Shared enums, tokens, messages, exceptions
+│   ├── decorators/               # Reusable route/property decorators
+│   ├── dto/                      # Shared request DTOs (pagination, params)
+│   ├── guards/                   # API key, authentication, and role checks
+│   ├── Interceptor/              # Fastify adapter, plugins, request hooks
+│   ├── lib/                      # Logger, tracing, crypto, hashing, HTTP client
+│   ├── repository/               # Shared repository helpers
+│   ├── token/                    # JWT token service and providers
+│   └── utils/                    # Shared response and utility behavior
+├── config/                       # Environment schema and typed config object
+├── core/                         # Infrastructure providers
+│   ├── cache/                    # Cache interface and Redis implementation
+│   ├── database/                 # TypeORM DataSource, migrations, seeders
+│   └── queue/                    # RabbitMQ implementation (currently not mounted)
+├── integrations/                 # External integration code (payments is a stub)
+├── app.module.ts                 # Root module and global API key guard
+└── main.ts                       # Application entry point
+test/                             # End-to-end test setup and specs
 ```
 
----
+## How a request is handled
 
-## Installation
+`src/main.ts` creates the Fastify adapter, starts the Nest app, installs the custom logger, registers cookies, applies global settings, configures Swagger, and listens on the configured port. `src/bootstrap/application.bootstrap.ts` sets `/api`, URI versioning, validation, and shutdown hooks. Feature controllers therefore expose routes such as `/api/v1/book/list`.
+
+The root module installs `ValidateApiKeyGuard` globally. Routes marked `@IsPublic()` bypass that API key check. Other guards such as `AuthnGuard` and `PermissionGuard` are added at controller or route level. Do not assume every protected route has the same authentication behavior; check its decorators.
+
+Typical feature request flow:
+
+```text
+HTTP request → controller → DTO validation → service → repository → database/cache
+                                      service result → controller response helper → HTTP response
+```
+
+Controllers should handle HTTP concerns and delegate business decisions to services. Services coordinate rules and providers. Repositories own persistence queries. The current controllers commonly call `UtilsService.sendRestResponse()` with an `IServiceOutput` returned by a service.
+
+## Where to put things
+
+### Interfaces and types
+
+- Put feature-only interfaces beside the feature, for example `src/apis/auth/auth.interface.ts` or `src/apis/user/user.interface.ts`.
+- Put repository query result types next to that repository when they are only used by it, as in `src/apis/book/repository/interface.ts`.
+- Put genuinely shared service/function output contracts in `src/common/constants/app.interface.ts`.
+- Prefer a feature-local contract over growing a global interface file with unrelated types.
+
+### Constants and enums
+
+- Put feature-specific values beside that feature.
+- Put values shared across features in `src/common/constants/`: enums in `app.enum.ts`, response messages in `response.message.ts`, exception definitions in `exception.ts`, and application/provider tokens in `app.constant.ts`.
+- Export shared constants through `src/common/constants/index.ts` where that barrel is already used.
+- Keep secrets and deployment-specific values in validated environment configuration, never as source constants.
+
+### DTOs and validation
+
+- Feature request DTOs belong in `src/apis/<feature>/dto/` and use `class-validator` decorators.
+- Reuse shared DTOs such as `PaginationDto` from `src/common/dto/` when the shape and rules are truly common.
+- The global `ValidationPipe` transforms inputs, strips no unknown fields silently, and rejects unknown properties (`whitelist`, `transform`, `forbidNonWhitelisted`). Add validation to new input fields.
+- Keep response interfaces separate from DTOs: DTOs describe input; interfaces describe internal or returned data.
+
+### Repositories and services
+
+- Add feature-specific queries to `src/apis/<feature>/repository/`. Keep SQL and TypeORM operations there, not in controllers.
+- Put business rules and orchestration in the feature service. Reuse common providers by injecting them instead of copying their implementation.
+- `src/common/repository/transaction.repository.ts` is a generic TypeORM helper used by `UserRepository`. Its methods can accept an existing `QueryRunner`, which lets several operations share a transaction. It does **not** begin, commit, or roll back a transaction for you.
+- `src/common/repository/common.repository.ts` currently only exposes the shared `DataSource`; it is not a generic CRUD base.
+- `BookRepository.getBookbyId()` currently creates a `QueryRunner`, explicitly connects/starts/commits or rolls back, then releases it. That transaction is used to consume PostgreSQL function cursors. Use `try/catch/finally`, roll back on failure, and always release the runner when writing this pattern.
+
+### Entities, migrations, and seeders
+
+- TypeORM entities belong in the feature's `entities/` directory.
+- Keep schema changes in migrations under `src/core/database/migration_seeder_setup/migrations/`; production config sets `synchronize: false`.
+- Seed data and schema setup live under `.../seeds/`. Review generated migrations before applying them.
+
+### Shared infrastructure
+
+- Add a reusable decorator, guard, provider, or utility under the matching `src/common/` folder only when it serves multiple features.
+- Database, Redis, and queue providers are under `src/core/`. Redis is mounted through `CoreModule`; RabbitMQ code exists but is commented out and is not currently active.
+- Put third-party service adapters in `src/integrations/`. `payments.integration.ts` is currently a stub, not a working payment flow.
+- Add a new feature module to `src/apis/apis.module.ts`; add infrastructure modules to `src/core/core.module.ts` when they should start with the app.
+
+## Logging and tracing
+
+The application provides `CustomLoggerService` in `src/common/lib/logger/custom.logger.ts`. It implements Nest's `LoggerService` and is installed as the app logger in `main.ts`. It emits OpenTelemetry log records through `ConsoleLogRecordExporter`; the provider is configured in `logger.provider.ts`. Log level comes from `LOG_LEVEL` (`error`, `warn`, `info`, or `debug`; invalid values fall back to `info`). The OpenTelemetry tracer provider is created separately; do not imply that an OTLP remote exporter is configured here.
+
+Most feature classes currently instantiate Nest's `Logger` directly (for example `new Logger(BookService.name)`). This is the pattern already present in services and repositories. The custom app logger handles Nest application logging, while the feature `Logger` calls are Nest logger calls. Keep log messages useful and brief; never serialize request DTOs that may contain credentials. `src/common/lib/tracing/tracing.service.ts` stores a request tracing ID in async local storage, and the request hooks/interceptor propagate the `x-request-id` correlation value.
+
+## Transactions
+
+Use a transaction when a business operation must make multiple database writes succeed or fail together, or when a database feature requires a transaction (such as the cursor-based book lookup). Create one `QueryRunner`, connect, start the transaction, pass the same runner to all repository calls, then commit. On error, roll back if active. Release in `finally`. Keep external network calls outside a database transaction where possible.
+
+```ts
+const runner = dataSource.createQueryRunner();
+try {
+  await runner.connect();
+  await runner.startTransaction();
+  // Pass runner to each repository operation in this unit of work.
+  await runner.commitTransaction();
+} catch (error) {
+  if (runner.isTransactionActive) await runner.rollbackTransaction();
+  throw error;
+} finally {
+  await runner.release();
+}
+```
+
+Do not assume calling `TransactionBaseRepository.save()` or `update()` alone creates a transaction. If calls need atomicity, the caller must create and pass the shared runner.
+
+## Configuration
+
+`src/config/validation.config.ts` loads and validates environment variables using the Joi schema in `src/config/schema.config.ts`. `src/config/config.ts` converts validated values into the typed object injected/read by application code. When adding a setting, update the schema and typed config together, then use `config` instead of `process.env` in application code. `GoogleStrategy` is an existing exception that reads Google OAuth variables directly from `process.env`; new code should follow the typed config path.
+
+The schema includes app/server, API key, database, Redis, RabbitMQ, JWT, AWS, email, and OTP settings. Some values are required even when their integration is not mounted or implemented. Check the schema before assuming an integration is usable. In particular, RabbitMQ is not registered in `CoreModule`, and AWS/email/payment support is not fully wired in the current tree.
+
+## Database commands
 
 ```bash
-git clone https://github.com/Prabhat070saini/CodeNestBoilerPlateCode.git
-cd CodeNestBoilerPlateCode
-npm install
-npm run prepare
+npm run migration:generate # builds and generates a migration from entity changes
+npm run migration:run      # applies migrations, then runs seeders
+npm run migration:revert   # reverts the most recent migration
+npm run seed               # runs seeders
 ```
 
-Create a `.env` file in the project root. Startup fails if Joi validation does not pass.
+These commands use the built TypeORM data source at `dist/core/database/migration_seeder_setup/data.source.js`. Inspect generated migration contents before running against shared environments.
 
----
-
-## Environment variables
-
-All keys below are consumed by `src/config/schema.config.ts` unless noted. Token expiry values are **numbers of minutes**, not duration strings like `15m`.
+## Development commands
 
 ```bash
-# App
-CORS_ORIGIN=http://localhost:3000
-X_API_KEY=your-api-key
-ENV_NAME=development
-LOG_LEVEL=debug
-SERVER_HOST=localhost
-SERVER_PORT=3000
-API_TOOL_ENABLED=true
-
-# Database
-DB_DIALECT=postgres
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=postgres
-DB_NAME=example_db
-DB_POOL_MIN=5
-DB_POOL_MAX=20
-DB_CONNECTION_TIMEOUT=10000
-DB_LOGGING=false
-DB_CONNECTION_IDLE_TIMEOUT=60000
-
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_CONNECTION_LIMIT=50
-USE_REDIS=true
-REDIS_RETRY_LIMIT=5
-# REDIS_PASSWORD=
-
-# RabbitMQ (schema-required; module not enabled in CoreModule)
-RABBITMQ_URL=amqp://localhost
-DEFAULT_RETRIES=3
-DEFAULT_RETRY_DELAY_MS=5000
-IS_DLQ=true
-
-# JWT (expiry is minutes; the app converts to seconds)
-ACCESS_TOKEN_SECRET=your-access-token-secret
-REFRESH_TOKEN_SECRET=your-refresh-token-secret
-ACCESS_TOKEN_EXP_IN_MIN=15
-REFRESH_TOKEN_EXP_IN_MIN=10080
-
-# AWS (schema-required; S3 client is not implemented in this tree)
-AWS_ACCESS_KEY_ID=your-aws-access-key
-AWS_SECRET_ACCESS_KEY=your-aws-secret-key
-AWS_REGION=us-east-1
-AWS_S3_BUCKET_NAME=your-bucket-name
-SIGNED_URL_EXPIRE=3600
-
-# Email (schema-required; SMTP sending is not implemented in this tree)
-EMAIL_HOST=smtp.example.com
-EMAIL_PORT=465
-EMAIL_USERNAME=example@example.com
-EMAIL_PASSWORD=your-email-password
-EMAIL_FROM=example@example.com
-EMAIL_PROVIDER=smtp
-
-# OTP
-OTP_CRYPTO_SECRET=your-otp-secret
-OTP_TTL=300
-COOL_DOWN_TTL=60
-MAX_PER_HOUR=3
-MAX_ATTEMPTS=3
-
-# Google OAuth (read from process.env in GoogleStrategy; not in the Joi schema)
-GOOGLE_CLIENT_ID=your-google-client-id
-GOOGLE_CLIENT_SECRET=your-google-client-secret
+npm run start:dev   # start with watch mode
+npm run build       # compile the application
+npm run test        # unit tests
+npm run test:e2e    # end-to-end tests
+npm run lint        # ESLint with automatic fixes
+npm run format      # Prettier for source and test files
 ```
 
-Notes:
+The pre-commit hook runs lint-staged. `npm run lint` modifies files because the script includes `--fix`; review its changes before committing.
 
-- `API_TOOL_ENABLED=false` rejects requests whose headers are not in the allowlist (`x-api-key`, `authorization`, `x-request-id`, etc.).
-- Google callback is currently `http://localhost:3000/api/v1/auth/google/callback`.
-- `CORS_ORIGIN` is a comma-separated list.
+## Adding a feature checklist
 
----
+1. Create `src/apis/<feature>/` with a module, controller, service, DTOs, and repository as needed.
+2. Put feature-specific interfaces and constants in the feature folder; promote them to `src/common/` only when multiple features share them.
+3. Register providers/controllers in the feature module and import that module from `ApisModule`.
+4. Validate incoming data with DTO decorators and document routes with Swagger decorators.
+5. Keep database access in the repository and choose an explicit transaction boundary for multi-step writes.
+6. Apply the correct API key/public/auth/role decorators after reviewing the existing guards.
+7. Return the established `IServiceOutput` shape and use the shared response helper where appropriate.
+8. Add or update focused tests for behavior changed by the feature.
 
-## Database
+## Current limitations to keep in mind
 
-Entities live in the TypeORM schema `dbo`. The seeder creates that schema if it is missing. Tables: `dbo.users`, `dbo.books`. Public IDs are ULIDs (`user_id`, `book_id`).
-
-```bash
-# Generate a new migration from entity changes
-npm run migration:generate
-
-# Apply migrations, then run seeders
-npm run migration:run
-
-# Revert the last migration
-npm run migration:revert
-
-# Seed only
-npm run seed
-```
-
-These scripts build the project first and run TypeORM against `dist/core/database/migration_seeder_setup/data.source.js`.
-
----
-
-## Running the app
-
-```bash
-npm run start          # nest start
-npm run start:dev      # watch mode
-npm run start:debug    # debug + watch
-npm run start:prod     # node dist/main.js
-npm run build
-```
-
-The process listens on `0.0.0.0` and `SERVER_PORT` (default `3000`).
-
-- Health: `GET /api` (public; no API key)
-- Swagger: `http://localhost:3000/docs`
-
----
-
-## HTTP API
-
-Unless a route is `@IsPublic()`, send:
-
-```http
-x-api-key: <X_API_KEY>
-```
-
-
-## Scripts
-
-| Script | Purpose |
-| --- | --- |
-| `npm run start` / `start:dev` / `start:debug` / `start:prod` | Run the API |
-| `npm run build` | Compile to `dist/` |
-| `npm run lint` | ESLint with `--fix` |
-| `npm run format` | Prettier |
-| `npm run test` | Unit tests (Jest, `src/**/*.spec.ts`) |
-| `npm run test:watch` | Jest watch |
-| `npm run test:cov` | Coverage |
-| `npm run test:e2e` | E2E tests (`test/`) |
-| `npm run prepare` | Install Husky hooks |
-| `npm run migration:generate` | Generate a TypeORM migration |
-| `npm run migration:run` | Run migrations and seed |
-| `npm run migration:revert` | Revert last migration |
-| `npm run seed` | Run typeorm-extension seeders |
-
----
-
-## Architecture notes
-
-- **Fastify adapter** is created in `src/common/Interceptor/create-http-adapter.ts` (100 MB body limit, plugins, parsers).
-- **Core** currently mounts `DatabaseModule` and Redis `CacheModule`. Uncomment and configure `QueueModule.forRoot(...)` in `src/core/core.module.ts` to enable RabbitMQ.
-- **Guards**: API key is global; JWT cookie auth is `AuthnGuard`; roles are `PermissionGuard`.
-- **Config** is loaded from `.env` in `src/config/validation.config.ts` and exposed as a typed object from `src/config/config.ts`.
-- **Payments** (`src/integrations/payments`) is a stub for future integrations.
-
----
-
-## Testing and quality
-
-```bash
-npm run test
-npm run test:e2e
-npm run lint
-npm run format
-```
-
-Pre-commit hook: `.husky/pre-commit` runs `npx lint-staged`.
-
----
+- Queue implementation exists but is not enabled by `CoreModule`.
+- Payment integration is a stub; AWS and SMTP/email are not implemented as active providers in this tree.
+- The auth service contains placeholder sign-in values in the current implementation; inspect and complete that flow before treating it as production authentication.
+- The app logger emits to console via OpenTelemetry's console exporter; no remote log collector exporter is configured here.
 
 ## License
 
-MIT (`package.json`).
-
----
-
-Built by [Prabhat Saini](https://github.com/Prabhat070saini)
+MIT. See `package.json`.
